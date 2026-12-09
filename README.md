@@ -105,7 +105,7 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
 
-- [x] **All functionality implemented or mocked out** - Mostly using local storage to store user and scores. WebSocket notifications mocked with a timer.
+- [x] **All functionality implemented or mocked out** - Mostly using local storage to store user and scores. Peer notifications were simulated with a timer at this stage; the WebSocket deliverable below replaces that simulation with real peer messages.
 - [x] **Hooks** - Extensive use of `useEffect`. I also had to use `useRef` so that the play top level component could execute the color sequence for the user on the child button components.
 
 ## 🚀 Service deliverable
@@ -125,3 +125,14 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 
 - [x] **Stores data in MongoDB** - Scores stored in MongoDB from `service/database.js`.
 - [x] **Stores credentials in MongoDB** - Auth stored in MongoDB from `service/database.js`.
+
+## 🚀 WebSocket deliverable
+
+The Simon service and play page now exchange game notifications between authenticated peers.
+
+- [x] **Backend WebSocket listener** - Added `service/peerProxy.js` and attached its `/ws` listener to the same HTTP server as Express. It validates browser origins and session tokens, identifies senders from their authenticated account, checks game-event payloads, and uses ping/pong keepalive.
+- [x] **Vite WebSocket proxy** - Configured `/ws` to proxy to the local Simon service during development.
+- [x] **Frontend WebSocket connection** - `GameNotifier` opens a WebSocket when an authenticated player enters the play page, sends game-start and game-end events, and dispatches received events to the player feed.
+- [x] **Peer messages displayed** - The Players panel shows game starts and scores received from other connected users.
+- [x] **Local verification** - The Simon frontend build passed. A two-client integration check verified authenticated broadcast to both peers, sender identity comes from the session, unauthenticated upgrades are rejected, and Vite's `/ws` proxy forwards messages.
+- [ ] **Production update** - The WebSocket changes have not yet been deployed to the Simon production service.

@@ -9,16 +9,20 @@ export function Players(props) {
   const [events, setEvent] = React.useState([]);
 
   React.useEffect(() => {
-    GameNotifier.addHandler(handleGameEvent);
+    if (!userName) return undefined;
+
+    const handleEvent = (event) => {
+      setEvent((currentEvents) => [...currentEvents, event]);
+    };
+
+    GameNotifier.addHandler(handleEvent);
+    GameNotifier.connect();
 
     return () => {
-      GameNotifier.removeHandler(handleGameEvent);
+      GameNotifier.removeHandler(handleEvent);
+      GameNotifier.disconnect();
     };
-  });
-
-  function handleGameEvent(event) {
-    setEvent([...events, event]);
-  }
+  }, [userName]);
 
   function createMessageArray() {
     const messageArray = [];

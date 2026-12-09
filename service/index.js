@@ -1,9 +1,11 @@
 const cookieParser = require('cookie-parser');
 const bcrypt = require('bcryptjs');
 const express = require('express');
+const http = require('http');
 const uuid = require('uuid');
 const app = express();
 const DB = require('./database.js');
+const PeerProxy = require('./peerProxy.js');
 
 const authCookieName = 'token';
 
@@ -130,6 +132,9 @@ function setAuthCookie(res, authToken) {
   });
 }
 
-const httpService = app.listen(port, () => {
+const httpService = http.createServer(app);
+new PeerProxy(httpService, (token) => findUser('token', token));
+
+httpService.listen(port, () => {
   console.log(`Listening on port ${port}`);
 });

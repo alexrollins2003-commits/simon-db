@@ -13,40 +13,92 @@ class EventMessage {
 }
 
 class GameEventNotifier {
-  events = [];
   handlers = [];
+  pendingEvents = [];
+  socket = null;
 
-  constructor() {
-    // Simulate chat messages that will eventually come over WebSocket
-    setInterval(() => {
-      const score = Math.floor(Math.random() * 3000);
-      const date = new Date().toLocaleDateString();
-      const userName = 'Berners-Lee';
-      this.broadcastEvent(userName, GameEvent.End, { name: userName, score: score, date: date });
-    }, 5000);
+  connect() {
+    if (this.socket && (
+      this.socket.readyState === WebSocket.OPEN
+      || this.socket.readyState === WebSocket.CONNECTING
+    )) {
+      return;
+    }
+
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const socket = new WebSocket(`${protocol}//${window.location.host}/ws`);
+    this.socket = socket;
+
+    socket.addEventListener('open', () => {
+      if (this.socket !== socket) return;
+      while (this.pendingEvents.length > 0 && socket.readyState === WebSocket.OPEN) {
+        socket.send(this.pendingEvents.shift());
+      }
+    });
+
+    socket.addEventListener('message', (message) => {
+      if (this.socket !== socket) return;
+      let event;
+      try {
+        event = JSON.parse(message.data);
+      } catch (error) {
+        console.error(`Unable to parse WebSocket game event: ${error.message}`);
+        return;
+      }
+
+      if (!event || typeof event.from !== 'string' || !Object.values(GameEvent).includes(event.type)) {
+        console.error('Received an invalid WebSocket game event');
+        return;
+      }
+
+      this.receiveEvent(event);
+    });
+
+    socket.addEventListener('error', (error) => {
+      if (this.socket === socket) {
+        console.error('WebSocket game notifications encountered a connection error', error);
+      }
+    });
+  }
+
+  disconnect() {
+    this.pendingEvents = [];
+    if (this.socket) {
+      this.socket.close();
+      this.socket = null;
+    }
   }
 
   broadcastEvent(from, type, value) {
     const event = new EventMessage(from, type, value);
-    this.receiveEvent(event);
+    if (!this.socket || (
+      this.socket.readyState === WebSocket.CLOSING
+      || this.socket.readyState === WebSocket.CLOSED
+    )) {
+      console.error('Cannot send a game notification while WebSocket is disconnected');
+      return;
+    }
+
+    const message = JSON.stringify(event);
+    if (this.socket.readyState === WebSocket.OPEN) {
+      this.socket.send(message);
+    } else if (this.socket.readyState === WebSocket.CONNECTING) {
+      this.pendingEvents.push(message);
+    }
   }
 
   addHandler(handler) {
-    this.handlers.push(handler);
+    if (!this.handlers.includes(handler)) {
+      this.handlers.push(handler);
+    }
   }
 
   removeHandler(handler) {
-    this.handlers.filter((h) => h !== handler);
+    this.handlers = this.handlers.filter((registeredHandler) => registeredHandler !== handler);
   }
 
   receiveEvent(event) {
-    this.events.push(event);
-
-    this.events.forEach((e) => {
-      this.handlers.forEach((handler) => {
-        handler(e);
-      });
-    });
+    this.handlers.forEach((handler) => handler(event));
   }
 }
 
